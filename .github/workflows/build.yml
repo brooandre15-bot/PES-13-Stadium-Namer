@@ -162,7 +162,7 @@ jobs:
                   const val REQ_OPEN = 1
                   const val REQ_SAVE = 2
                   const val STRIDE = 0xF0
-                  const val MAX_COUNT = 33
+                  const val MAX_COUNT = 53 // slot 0 (CLUB HOUSE) s.d. 52
                   const val FIELD = 0x61          // ruang nama Inggris (byte), termasuk NUL
                   const val MAX_BYTES = FIELD - 1 // 96
 
@@ -345,15 +345,15 @@ jobs:
                               return@runOnUiThread
                           }
                           data = bytes
-                          base = b
+                          base = b - STRIDE // slot 0 = CLUB HOUSE, slot 1 = San Siro
                           orig.clear()
                           cur.clear()
                           for (i in 0 until MAX_COUNT) {
-                              val s = readName(bytes, b + i * STRIDE) ?: break
+                              val s = readName(bytes, base + i * STRIDE) ?: ""
                               orig.add(s)
                               cur.add(s)
                           }
-                          status.text = "$name  -  ${orig.size} stadion. Ketuk untuk ganti nama."
+                          status.text = "$name  -  ${orig.count { it.isNotEmpty() }} stadion. Ketuk untuk ganti nama."
                           search.visibility = View.VISIBLE
                           search.setText("")
                           refreshList()
@@ -397,6 +397,7 @@ jobs:
               private fun refreshList() {
                   visible.clear()
                   for (i in cur.indices) {
+                      if (cur[i].isEmpty()) continue
                       if (query.isEmpty() || cur[i].lowercase().contains(query) ||
                           orig[i].lowercase().contains(query)
                       ) visible.add(i)
@@ -444,7 +445,7 @@ jobs:
                   }
 
                   AlertDialog.Builder(this)
-                      .setTitle("Slot #${idx + 1}")
+                      .setTitle("Slot #$idx")
                       .setMessage("Asli: ${orig[idx]}")
                       .setView(box)
                       .setPositiveButton("Terapkan") { _, _ ->
@@ -531,7 +532,7 @@ jobs:
                           setTextColor(TEXT)
                       })
                       card.addView(TextView(this@MainActivity).apply {
-                          text = if (changed) "#${idx + 1}  -  sebelumnya: ${orig[idx]}" else "#${idx + 1}"
+                          text = if (changed) "#$idx  -  sebelumnya: ${orig[idx]}" else "#$idx"
                           textSize = 12f
                           setTextColor(if (changed) ACCENT else MUTED)
                       })
