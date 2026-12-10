@@ -1,0 +1,547 @@
+name: Build APK
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Buat proyek
+        run: |
+          mkdir -p proj && cd proj
+          mkdir -p $(dirname settings.gradle.kts)
+          cat > settings.gradle.kts <<'EOF_0'
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "PES2013StadiumNamer"
+          include(":app")
+          EOF_0
+          mkdir -p $(dirname build.gradle.kts)
+          cat > build.gradle.kts <<'EOF_1'
+          plugins {
+              id("com.android.application") version "8.5.2" apply false
+              id("org.jetbrains.kotlin.android") version "1.9.24" apply false
+          }
+          EOF_1
+          mkdir -p $(dirname gradle.properties)
+          cat > gradle.properties <<'EOF_2'
+          org.gradle.jvmargs=-Xmx2g -Dfile.encoding=UTF-8
+          android.useAndroidX=false
+          kotlin.code.style=official
+          EOF_2
+          mkdir -p $(dirname app/build.gradle.kts)
+          cat > app/build.gradle.kts <<'EOF_3'
+          plugins {
+              id("com.android.application")
+              id("org.jetbrains.kotlin.android")
+          }
+
+          android {
+              namespace = "com.pes2013.stadiumnamer"
+              compileSdk = 34
+
+              defaultConfig {
+                  applicationId = "com.pes2013.stadiumnamer"
+                  minSdk = 24
+                  targetSdk = 34
+                  versionCode = 1
+                  versionName = "1.0"
+              }
+
+              buildTypes {
+                  release {
+                      isMinifyEnabled = false
+                  }
+              }
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+              kotlinOptions {
+                  jvmTarget = "17"
+              }
+          }
+          EOF_3
+          mkdir -p $(dirname app/src/main/AndroidManifest.xml)
+          cat > app/src/main/AndroidManifest.xml <<'EOF_4'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <application
+                  android:allowBackup="false"
+                  android:icon="@drawable/ic_launcher"
+                  android:label="@string/app_name"
+                  android:largeHeap="true"
+                  android:theme="@android:style/Theme.Material.Light.NoActionBar">
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true"
+                      android:windowSoftInputMode="adjustResize">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF_4
+          mkdir -p $(dirname app/src/main/res/values/strings.xml)
+          cat > app/src/main/res/values/strings.xml <<'EOF_5'
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <string name="app_name">PES 2013 Stadium Namer</string>
+          </resources>
+          EOF_5
+          mkdir -p $(dirname app/src/main/res/drawable/ic_launcher.xml)
+          cat > app/src/main/res/drawable/ic_launcher.xml <<'EOF_6'
+          <?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp"
+              android:height="108dp"
+              android:viewportWidth="108"
+              android:viewportHeight="108">
+              <path android:fillColor="#1B7F4B" android:pathData="M0,0h108v108h-108z" />
+              <path android:fillColor="#FFFFFF" android:pathData="M24,40h60v8h-60z" />
+              <path android:fillColor="#FFFFFF" android:pathData="M24,60h60v8h-60z" />
+              <path android:fillColor="#FFFFFF" android:pathData="M24,40h8v28h-8z" />
+              <path android:fillColor="#FFFFFF" android:pathData="M76,40h8v28h-8z" />
+          </vector>
+          EOF_6
+          mkdir -p $(dirname app/src/main/java/com/pes2013/stadiumnamer/MainActivity.kt)
+          cat > app/src/main/java/com/pes2013/stadiumnamer/MainActivity.kt <<'EOF_7'
+          package com.pes2013.stadiumnamer
+
+          import android.app.Activity
+          import android.app.AlertDialog
+          import android.content.Intent
+          import android.graphics.Color
+          import android.graphics.Typeface
+          import android.graphics.drawable.GradientDrawable
+          import android.net.Uri
+          import android.os.Bundle
+          import android.provider.OpenableColumns
+          import android.text.Editable
+          import android.text.InputType
+          import android.text.TextWatcher
+          import android.view.Gravity
+          import android.view.View
+          import android.view.ViewGroup
+          import android.widget.BaseAdapter
+          import android.widget.Button
+          import android.widget.EditText
+          import android.widget.LinearLayout
+          import android.widget.ListView
+          import android.widget.TextView
+          import android.widget.Toast
+
+          class MainActivity : Activity() {
+
+              companion object {
+                  const val REQ_OPEN = 1
+                  const val REQ_SAVE = 2
+                  const val STRIDE = 0xF0
+                  const val MAX_COUNT = 33
+                  const val FIELD = 0x61          // ruang nama Inggris (byte), termasuk NUL
+                  const val MAX_BYTES = FIELD - 1 // 96
+
+                  const val BG = 0xFFF4F6F8.toInt()
+                  const val ACCENT = 0xFF1B7F4B.toInt()
+                  const val ACCENT_LIGHT = 0xFFE6F4EA.toInt()
+                  const val TEXT = 0xFF1F2933.toInt()
+                  const val MUTED = 0xFF6B7785.toInt()
+              }
+
+              private var data: ByteArray? = null
+              private var base = -1
+              private val orig = ArrayList<String>()
+              private val cur = ArrayList<String>()
+              private val visible = ArrayList<Int>()
+              private var query = ""
+
+              private lateinit var status: TextView
+              private lateinit var btnOpen: Button
+              private lateinit var btnSave: Button
+              private lateinit var search: EditText
+              private lateinit var list: ListView
+              private val adapter = StadiumAdapter()
+
+              private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+
+              private fun rounded(color: Int, radius: Int = 12, stroke: Int = 0): GradientDrawable =
+                  GradientDrawable().apply {
+                      setColor(color)
+                      cornerRadius = dp(radius).toFloat()
+                      if (stroke != 0) setStroke(dp(1), stroke)
+                  }
+
+              private fun styledButton(text: String, filled: Boolean): Button = Button(this).apply {
+                  this.text = text
+                  isAllCaps = false
+                  textSize = 15f
+                  typeface = Typeface.DEFAULT_BOLD
+                  stateListAnimator = null
+                  setTextColor(if (filled) Color.WHITE else ACCENT)
+                  background = if (filled) rounded(ACCENT) else rounded(Color.WHITE, 12, ACCENT)
+                  minimumHeight = dp(48)
+                  layoutParams = LinearLayout.LayoutParams(
+                      ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+                  ).apply { topMargin = dp(8) }
+              }
+
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+
+                  val root = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      setBackgroundColor(BG)
+                      setPadding(dp(16), dp(24), dp(16), dp(16))
+                      fitsSystemWindows = true
+                  }
+
+                  root.addView(TextView(this).apply {
+                      text = "Stadium Namer"
+                      textSize = 26f
+                      typeface = Typeface.DEFAULT_BOLD
+                      setTextColor(TEXT)
+                  })
+                  status = TextView(this).apply {
+                      text = "Pilih pes2013.exe untuk mulai."
+                      textSize = 14f
+                      setTextColor(MUTED)
+                      setPadding(0, dp(4), 0, dp(8))
+                  }
+                  root.addView(status)
+
+                  btnOpen = styledButton("Pilih pes2013.exe", true)
+                  btnOpen.setOnClickListener {
+                      val i = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                          addCategory(Intent.CATEGORY_OPENABLE)
+                          type = "*/*"
+                      }
+                      startActivityForResult(i, REQ_OPEN)
+                  }
+                  root.addView(btnOpen)
+
+                  search = EditText(this).apply {
+                      hint = "Cari stadion..."
+                      inputType = InputType.TYPE_CLASS_TEXT
+                      setSingleLine()
+                      background = rounded(Color.WHITE, 12, 0xFFD5DBE1.toInt())
+                      setPadding(dp(14), dp(10), dp(14), dp(10))
+                      visibility = View.GONE
+                      layoutParams = LinearLayout.LayoutParams(
+                          ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+                      ).apply { topMargin = dp(12) }
+                      addTextChangedListener(object : TextWatcher {
+                          override fun afterTextChanged(s: Editable?) {
+                              query = s?.toString()?.trim()?.lowercase() ?: ""
+                              refreshList()
+                          }
+                          override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                          override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                      })
+                  }
+                  root.addView(search)
+
+                  list = ListView(this).apply {
+                      divider = null
+                      dividerHeight = dp(8)
+                      setPadding(0, dp(12), 0, dp(4))
+                      clipToPadding = false
+                      layoutParams = LinearLayout.LayoutParams(
+                          ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
+                      )
+                      adapter = this@MainActivity.adapter
+                      setOnItemClickListener { _, _, pos, _ -> showEditDialog(visible[pos]) }
+                  }
+                  root.addView(list)
+
+                  btnSave = styledButton("Simpan hasil", true)
+                  btnSave.setOnClickListener {
+                      val i = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                          addCategory(Intent.CATEGORY_OPENABLE)
+                          type = "application/octet-stream"
+                          putExtra(Intent.EXTRA_TITLE, "pes2013.exe")
+                      }
+                      startActivityForResult(i, REQ_SAVE)
+                  }
+                  root.addView(btnSave)
+                  updateSaveButton()
+
+                  setContentView(root)
+              }
+
+              // ---------- Muat & parse ----------
+
+              @Deprecated("Deprecated in Java")
+              override fun onActivityResult(requestCode: Int, resultCode: Int, result: Intent?) {
+                  super.onActivityResult(requestCode, resultCode, result)
+                  val uri = result?.data
+                  if (resultCode != RESULT_OK || uri == null) return
+                  when (requestCode) {
+                      REQ_OPEN -> loadExe(uri)
+                      REQ_SAVE -> saveExe(uri)
+                  }
+              }
+
+              private fun displayName(uri: Uri): String {
+                  try {
+                      contentResolver.query(uri, null, null, null, null)?.use { c ->
+                          val idx = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                          if (idx >= 0 && c.moveToFirst()) return c.getString(idx)
+                      }
+                  } catch (_: Exception) {
+                  }
+                  return "file"
+              }
+
+              private fun loadExe(uri: Uri) {
+                  status.text = "Membaca file..."
+                  btnOpen.isEnabled = false
+                  val name = displayName(uri)
+                  Thread {
+                      var bytes: ByteArray? = null
+                      var err: String? = null
+                      try {
+                          bytes = contentResolver.openInputStream(uri)!!.use { it.readBytes() }
+                      } catch (e: Throwable) {
+                          err = e.message ?: e.javaClass.simpleName
+                      }
+                      runOnUiThread {
+                          btnOpen.isEnabled = true
+                          if (bytes == null) {
+                              status.text = "Gagal membaca: $err"
+                              return@runOnUiThread
+                          }
+                          val b = findBase(bytes)
+                          if (b < 0) {
+                              status.text = "Tabel stadion tidak ditemukan. Pastikan ini pes2013.exe."
+                              return@runOnUiThread
+                          }
+                          data = bytes
+                          base = b
+                          orig.clear()
+                          cur.clear()
+                          for (i in 0 until MAX_COUNT) {
+                              val s = readName(bytes, b + i * STRIDE) ?: break
+                              orig.add(s)
+                              cur.add(s)
+                          }
+                          status.text = "$name  -  ${orig.size} stadion. Ketuk untuk ganti nama."
+                          search.visibility = View.VISIBLE
+                          search.setText("")
+                          refreshList()
+                          updateSaveButton()
+                      }
+                  }.start()
+              }
+
+              private fun matchAt(d: ByteArray, pos: Int, s: ByteArray): Boolean {
+                  if (pos < 0 || pos + s.size > d.size) return false
+                  for (k in s.indices) if (d[pos + k] != s[k]) return false
+                  return true
+              }
+
+              private fun findBase(d: ByteArray): Int {
+                  val a = "San Siro\u0000".toByteArray()
+                  val b = "Camp Nou\u0000".toByteArray()
+                  // Offset yang diketahui dulu, lalu pencarian penuh.
+                  if (matchAt(d, 0x10F393D, a) && matchAt(d, 0x10F393D + STRIDE, b)) return 0x10F393D
+                  val first = a[0]
+                  var i = 0
+                  val end = d.size - STRIDE - b.size
+                  while (i < end) {
+                      if (d[i] == first && matchAt(d, i, a) && matchAt(d, i + STRIDE, b)) return i
+                      i++
+                  }
+                  return -1
+              }
+
+              private fun readName(d: ByteArray, pos: Int): String? {
+                  if (pos + FIELD > d.size) return null
+                  var n = 0
+                  while (n < FIELD && d[pos + n].toInt() != 0) n++
+                  if (n == 0 || n >= FIELD) return null
+                  for (k in 0 until n) if (d[pos + k] in 0..31) return null
+                  return String(d, pos, n, Charsets.UTF_8)
+              }
+
+              // ---------- Daftar & edit ----------
+
+              private fun refreshList() {
+                  visible.clear()
+                  for (i in cur.indices) {
+                      if (query.isEmpty() || cur[i].lowercase().contains(query) ||
+                          orig[i].lowercase().contains(query)
+                      ) visible.add(i)
+                  }
+                  adapter.notifyDataSetChanged()
+              }
+
+              private fun changedCount() = cur.indices.count { cur[it] != orig[it] }
+
+              private fun updateSaveButton() {
+                  val n = if (data == null) 0 else changedCount()
+                  btnSave.isEnabled = n > 0
+                  btnSave.alpha = if (n > 0) 1f else 0.4f
+                  btnSave.text = if (n > 0) "Simpan hasil ($n perubahan)" else "Simpan hasil"
+              }
+
+              private fun showEditDialog(idx: Int) {
+                  val input = EditText(this).apply {
+                      setText(cur[idx])
+                      setSelection(text.length)
+                      setSingleLine()
+                      inputType = InputType.TYPE_CLASS_TEXT
+                  }
+                  val counter = TextView(this).apply {
+                      textSize = 12f
+                      setTextColor(MUTED)
+                  }
+                  fun updateCounter() {
+                      val n = input.text.toString().toByteArray(Charsets.UTF_8).size
+                      counter.text = "$n / $MAX_BYTES byte"
+                      counter.setTextColor(if (n > MAX_BYTES) Color.RED else MUTED)
+                  }
+                  input.addTextChangedListener(object : TextWatcher {
+                      override fun afterTextChanged(s: Editable?) = updateCounter()
+                      override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                      override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                  })
+                  updateCounter()
+
+                  val box = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      setPadding(dp(24), dp(8), dp(24), 0)
+                      addView(input)
+                      addView(counter)
+                  }
+
+                  AlertDialog.Builder(this)
+                      .setTitle("Slot #${idx + 1}")
+                      .setMessage("Asli: ${orig[idx]}")
+                      .setView(box)
+                      .setPositiveButton("Terapkan") { _, _ ->
+                          val s = input.text.toString().trim()
+                          val bytes = s.toByteArray(Charsets.UTF_8)
+                          when {
+                              s.isEmpty() -> toast("Nama tidak boleh kosong")
+                              bytes.size > MAX_BYTES -> toast("Terlalu panjang (maks. $MAX_BYTES byte)")
+                              s.any { it.code < 32 } -> toast("Karakter tidak valid")
+                              else -> {
+                                  cur[idx] = s
+                                  adapter.notifyDataSetChanged()
+                                  updateSaveButton()
+                              }
+                          }
+                      }
+                      .setNeutralButton("Kembalikan") { _, _ ->
+                          cur[idx] = orig[idx]
+                          adapter.notifyDataSetChanged()
+                          updateSaveButton()
+                      }
+                      .setNegativeButton("Batal", null)
+                      .show()
+              }
+
+              private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
+
+              // ---------- Simpan ----------
+
+              private fun saveExe(uri: Uri) {
+                  val d = data ?: return
+                  // Tulis perubahan ke salinan di memori (original tetap tak tersentuh di perangkat).
+                  for (i in cur.indices) {
+                      if (cur[i] == orig[i]) continue
+                      val pos = base + i * STRIDE
+                      for (k in 0 until FIELD) d[pos + k] = 0
+                      val nb = cur[i].toByteArray(Charsets.UTF_8)
+                      System.arraycopy(nb, 0, d, pos, nb.size)
+                  }
+                  status.text = "Menyimpan..."
+                  btnSave.isEnabled = false
+                  Thread {
+                      var err: String? = null
+                      try {
+                          contentResolver.openOutputStream(uri, "wt")!!.use { it.write(d); it.flush() }
+                      } catch (e: Throwable) {
+                          err = e.message ?: e.javaClass.simpleName
+                      }
+                      runOnUiThread {
+                          if (err == null) {
+                              // Jadikan kondisi sekarang sebagai acuan baru.
+                              for (i in cur.indices) orig[i] = cur[i]
+                              status.text = "Tersimpan. Salin file ke folder game."
+                              refreshList()
+                          } else {
+                              status.text = "Gagal menyimpan: $err"
+                          }
+                          updateSaveButton()
+                      }
+                  }.start()
+              }
+
+              // ---------- Adapter ----------
+
+              inner class StadiumAdapter : BaseAdapter() {
+                  override fun getCount() = visible.size
+                  override fun getItem(position: Int) = visible[position]
+                  override fun getItemId(position: Int) = visible[position].toLong()
+
+                  override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View {
+                      val idx = visible[position]
+                      val changed = cur[idx] != orig[idx]
+
+                      val card = LinearLayout(this@MainActivity).apply {
+                          orientation = LinearLayout.VERTICAL
+                          setPadding(dp(16), dp(12), dp(16), dp(12))
+                          background = if (changed) rounded(ACCENT_LIGHT, 12, ACCENT) else rounded(Color.WHITE, 12)
+                          gravity = Gravity.CENTER_VERTICAL
+                      }
+                      card.addView(TextView(this@MainActivity).apply {
+                          text = cur[idx]
+                          textSize = 16f
+                          typeface = Typeface.DEFAULT_BOLD
+                          setTextColor(TEXT)
+                      })
+                      card.addView(TextView(this@MainActivity).apply {
+                          text = if (changed) "#${idx + 1}  -  sebelumnya: ${orig[idx]}" else "#${idx + 1}"
+                          textSize = 12f
+                          setTextColor(if (changed) ACCENT else MUTED)
+                      })
+                      return card
+                  }
+              }
+          }
+          EOF_7
+
+      - name: Build APK
+        working-directory: proj
+        run: gradle assembleDebug --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PES2013StadiumNamer-apk
+          path: proj/app/build/outputs/apk/debug/app-debug.apk
