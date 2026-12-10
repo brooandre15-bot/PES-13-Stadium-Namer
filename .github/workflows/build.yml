@@ -94,7 +94,7 @@ jobs:
                   android:icon="@drawable/ic_launcher"
                   android:label="@string/app_name"
                   android:largeHeap="true"
-                  android:theme="@android:style/Theme.Material.Light.NoActionBar">
+                  android:theme="@android:style/Theme.Material.NoActionBar">
                   <activity
                       android:name=".MainActivity"
                       android:exported="true"
@@ -166,11 +166,13 @@ jobs:
                   const val FIELD = 0x61          // ruang nama Inggris (byte), termasuk NUL
                   const val MAX_BYTES = FIELD - 1 // 96
 
-                  const val BG = 0xFFF4F6F8.toInt()
-                  const val ACCENT = 0xFF1B7F4B.toInt()
-                  const val ACCENT_LIGHT = 0xFFE6F4EA.toInt()
-                  const val TEXT = 0xFF1F2933.toInt()
-                  const val MUTED = 0xFF6B7785.toInt()
+                  const val BG = 0xFF0F1419.toInt()
+                  const val CARD = 0xFF1A222C.toInt()
+                  const val BORDER = 0xFF2D3945.toInt()
+                  const val ACCENT = 0xFF2EA66A.toInt()
+                  const val ACCENT_LIGHT = 0xFF173326.toInt()
+                  const val TEXT = 0xFFE6EDF3.toInt()
+                  const val MUTED = 0xFF8B98A5.toInt()
               }
 
               private var data: ByteArray? = null
@@ -203,7 +205,7 @@ jobs:
                   typeface = Typeface.DEFAULT_BOLD
                   stateListAnimator = null
                   setTextColor(if (filled) Color.WHITE else ACCENT)
-                  background = if (filled) rounded(ACCENT) else rounded(Color.WHITE, 12, ACCENT)
+                  background = if (filled) rounded(ACCENT) else rounded(CARD, 12, ACCENT)
                   minimumHeight = dp(48)
                   layoutParams = LinearLayout.LayoutParams(
                       ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
@@ -248,7 +250,9 @@ jobs:
                       hint = "Cari stadion..."
                       inputType = InputType.TYPE_CLASS_TEXT
                       setSingleLine()
-                      background = rounded(Color.WHITE, 12, 0xFFD5DBE1.toInt())
+                      background = rounded(CARD, 12, BORDER)
+                      setTextColor(TEXT)
+                      setHintTextColor(MUTED)
                       setPadding(dp(14), dp(10), dp(14), dp(10))
                       visibility = View.GONE
                       layoutParams = LinearLayout.LayoutParams(
@@ -517,7 +521,7 @@ jobs:
                       val card = LinearLayout(this@MainActivity).apply {
                           orientation = LinearLayout.VERTICAL
                           setPadding(dp(16), dp(12), dp(16), dp(12))
-                          background = if (changed) rounded(ACCENT_LIGHT, 12, ACCENT) else rounded(Color.WHITE, 12)
+                          background = if (changed) rounded(ACCENT_LIGHT, 12, ACCENT) else rounded(CARD, 12)
                           gravity = Gravity.CENTER_VERTICAL
                       }
                       card.addView(TextView(this@MainActivity).apply {
