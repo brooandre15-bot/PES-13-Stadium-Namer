@@ -111,7 +111,7 @@ jobs:
           cat > app/src/main/res/values/strings.xml <<'EOF_5'
           <?xml version="1.0" encoding="utf-8"?>
           <resources>
-              <string name="app_name">PES 2013 Stadium Namer</string>
+              <string name="app_name">Stadium Namer</string>
           </resources>
           EOF_5
           mkdir -p $(dirname app/src/main/res/drawable/ic_launcher.xml)
@@ -223,7 +223,7 @@ jobs:
                   }
 
                   root.addView(TextView(this).apply {
-                      text = "Stadium Namer"
+                      text = "Stadium Namer by DalLbo"
                       textSize = 26f
                       typeface = Typeface.DEFAULT_BOLD
                       setTextColor(TEXT)
@@ -548,5 +548,5 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: PES2013StadiumNamer-apk
+          name: StadiumNamer-apk
           path: proj/app/build/outputs/apk/debug/app-debug.apk
